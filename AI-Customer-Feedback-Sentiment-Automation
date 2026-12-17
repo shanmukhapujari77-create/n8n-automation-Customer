@@ -1,0 +1,670 @@
+{
+  "name": "AI Customer Feedback Sentiment Automation",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "81e0b9df-2893-472c-be23-bbf30edc4b92",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "12IjicAUn00XgUr70OkIibSZLEvL_StLC",
+          "mode": "list",
+          "cachedResultName": "customer_feedback_20_rows.xlsx",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/12IjicAUn00XgUr70OkIibSZLEvL_StLC/edit?usp=drivesdk&ouid=107039765369759628466&rtpof=true&sd=true"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4ab51bff-3e48-4ea0-bed2-26978a77c666",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Qkzg9g97fA9tysCp",
+          "name": "Google Drive account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1dcdc8ad-add5-4b4d-9b32-a45d1015ff1c",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.all();\n\nfor (const item of data) {\n  const row = item.json;\n\n  if (\n    !row[\"Customer ID\"] ||\n    !row[\"Date\"] ||\n    !row[\"Feedback\"] ||\n    String(row[\"Feedback\"]).trim() === \"\"\n  ) {\n    throw new Error(\"Missing data found in one or more rows.\");\n  }\n}\n\nreturn data;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "6496b880-66ab-484e-9dac-d6fae9526caf",
+      "name": "Validate Customer Data"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-lite",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.1-flash-lite",
+          "cachedResultUrl": ""
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a customer feedback sentiment analysis system.\n\nAnalyze the following customer feedback.\n\nCustomer ID:\n{{ $json[\"Customer ID\"] }}\n\nDate:\n{{ $json[\"Date\"] }}\n\nFeedback:\n{{ $json[\"Feedback\"] }}\n\nClassify the sentiment as exactly one of:\nPositive\nNegative\nNeutral\n\nReturn ONLY valid JSON.\nDo not include markdown, code fences, or any text outside the JSON.\n\nUse exactly this structure:\n\n{\n  \"customer_id\": \"{{ $json[\"Customer ID\"] }}\",\n  \"date\": \"{{ $json[\"Date\"] }}\",\n  \"feedback\": \"{{ $json[\"Feedback\"] }}\",\n  \"sentiment\": \"Positive\",\n  \"confidence\": 0.95,\n  \"reason\": \"Short explanation of why the feedback has this sentiment\"\n}\n\nRequirements:\n- Preserve the Customer ID exactly as provided.\n- Preserve the Feedback exactly as provided.\n- Preserve the Date exactly as provided.\n- sentiment must be exactly Positive, Negative, or Neutral.\n- confidence must be a number between 0 and 1.\n- reason must be a short explanation.\n- Return only one JSON object."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "b26056ff-9edb-4dc1-beab-f064ae768ae1",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "waitBetweenTries": 1000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d4PSdWxuCP4zQV4x",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        896,
+        0
+      ],
+      "id": "82d79325-2040-42f4-8913-fc7202b35df3",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2160,
+        48
+      ],
+      "id": "d5e01b39-1c35-4d38-a755-2cd979ecc908",
+      "name": "Wait",
+      "webhookId": "c9d3a833-be3f-47d4-9fa4-869f46433755"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ca5da07a-0003-454f-a6ea-b31435412b45",
+              "name": "prompt",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": "=Analyze the sentiment of the following customer feedback.\n\nCustomer:\n{{ $json.customer }}\n\nFeedback:\n{{ $json.feedback }}\n\nClassify the sentiment as exactly one of:\n\nPositive\nNegative\nNeutral\n\nReturn ONLY valid JSON:\n\n{\n  \"sentiment\": \"Positive\",\n  \"confidence\": 0.95,\n  \"reason\": \"Short explanation\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1376,
+        80
+      ],
+      "id": "3df2b0d0-5fa4-4f4e-b3b9-9edeccf4a4de",
+      "name": "Generate Prompt"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nconst items = $input.all();\n\nconst results = [];\n\nfor (const item of items) {\n  try {\n    const text = item.json?.content?.parts?.[0]?.text;\n\n    if (!text) {\n      continue;\n    }\n\n    const cleaned = text\n      .replace(/```json/gi, '')\n      .replace(/```/g, '')\n      .trim();\n\n    const result = JSON.parse(cleaned);\n\n    results.push({\n      json: {\n        customer_id: result.customer_id || '',\n        date: result.date || '',\n        feedback: result.feedback || '',\n        sentiment: result.sentiment || '',\n        confidence: Number(result.confidence) || 0,\n        reason: result.reason || ''\n      }\n    });\n\n  } catch (error) {\n    // Skip invalid Gemini responses\n    continue;\n  }\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        400
+      ],
+      "id": "a259201f-4a07-47d1-80b2-e7a4143221e6",
+      "name": "Prepare Detailed Results"
+    },
+    {
+      "parameters": {
+        "sendTo": "shanmukhag3dataanalytics@gmail.com",
+        "subject": "Customer Feedback Sentiment Report",
+        "emailType": "text",
+        "message": "=Hello,\n\nPlease find attached the Customer Feedback Sentiment Report.\n\nThe Excel file contains:\n1. Statistical Summary\n2. Detailed Results\n\nRegards",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        240
+      ],
+      "id": "ff816493-40c4-4555-8a75-a585acd103bf",
+      "name": "Send a message",
+      "webhookId": "c2c8d754-3d32-4f82-8a1e-beef238704bf",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "x5JEVj45n9ctEI4c",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nlet positive = 0;\nlet negative = 0;\nlet neutral = 0;\nlet confidenceTotal = 0;\nlet confidenceCount = 0;\n\nfor (const item of items) {\n  const result = item.json;\n\n  if (!result) {\n    continue;\n  }\n\n  const sentiment = String(result.sentiment || \"\")\n    .trim()\n    .toLowerCase();\n\n  if (sentiment === \"positive\") {\n    positive++;\n  } else if (sentiment === \"negative\") {\n    negative++;\n  } else if (sentiment === \"neutral\") {\n    neutral++;\n  }\n\n  const confidence = Number(result.confidence);\n\n  if (!isNaN(confidence)) {\n    confidenceTotal += confidence;\n    confidenceCount++;\n  }\n}\n\nconst total = positive + negative + neutral;\n\nreturn [\n  {\n    json: {\n      total_feedback: total,\n      positive: positive,\n      negative: negative,\n      neutral: neutral,\n      positive_percentage: total\n        ? Number(((positive / total) * 100).toFixed(2))\n        : 0,\n      negative_percentage: total\n        ? Number(((negative / total) * 100).toFixed(2))\n        : 0,\n      neutral_percentage: total\n        ? Number(((neutral / total) * 100).toFixed(2))\n        : 0,\n      average_confidence: confidenceCount\n        ? Number((confidenceTotal / confidenceCount).toFixed(3))\n        : 0\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1504,
+        704
+      ],
+      "id": "a7c2c8b5-eee6-4343-a8b0-febc3f3508a0",
+      "name": "Calculate Statistics"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4",
+          "mode": "list",
+          "cachedResultName": "Customer_Feedback_Sentiment_Report",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 627685567,
+          "mode": "list",
+          "cachedResultName": "Detailed Results",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4/edit#gid=627685567"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "customer_id": "={{$json.customer_id}}",
+            "date": "={{$json.date}}",
+            "feedback": "={{$json.feedback}}",
+            "sentiment": "={{$json.sentiment}}",
+            "confidence": "={{$json.confidence}}",
+            "reason": "={{$json.reason}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "customer_id",
+              "displayName": "customer_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "feedback",
+              "displayName": "feedback",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1392,
+        400
+      ],
+      "id": "5e42588f-6b7e-4f0b-8fa2-2ab115928079",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "T4AoJcyqrlOGlwX4",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4",
+          "mode": "list",
+          "cachedResultName": "Customer_Feedback_Sentiment_Report",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 667630281,
+          "mode": "list",
+          "cachedResultName": "Statistical Summary",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4/edit#gid=667630281"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "total_feedback": "={{$json.total_feedback}}",
+            "positive": "={{$json.positive}}",
+            "negative": "={{$json.negative}}",
+            "neutral": "={{$json.neutral}}",
+            "positive_percentage": "={{$json.positive_percentage}}",
+            "negative_percentage": "={{$json.negative_percentage}}",
+            "neutral_percentage": "={{$json.neutral_percentage}}",
+            "average_confidence": "={{$json.average_confidence}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "total_feedback",
+              "displayName": "total_feedback",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "positive",
+              "displayName": "positive",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "negative",
+              "displayName": "negative",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "neutral",
+              "displayName": "neutral",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "positive_percentage",
+              "displayName": "positive_percentage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "negative_percentage",
+              "displayName": "negative_percentage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "neutral_percentage",
+              "displayName": "neutral_percentage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "average_confidence",
+              "displayName": "average_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1872,
+        672
+      ],
+      "id": "a17e707e-aa16-470d-a73a-b90397647f33",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "T4AoJcyqrlOGlwX4",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4",
+          "mode": "list",
+          "cachedResultName": "Customer_Feedback_Sentiment_Report",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fI3sM3Xt4zMVzfMnSu2XGgQ5IsaObSR_DMrpUsUFRV4/edit?usp=drivesdk"
+        },
+        "options": {
+          "googleFileConversion": {}
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2496,
+        384
+      ],
+      "id": "6141cf4a-9d4a-426a-9500-f10ae6deed5d",
+      "name": "Download file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "2TwNEnIuSNLfp2l2",
+          "name": "Google Drive account 5"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2144,
+        512
+      ],
+      "id": "e6ef8d8e-0d6f-41d4-b442-46de605016a3",
+      "name": "Merge1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Validate Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Prepare Detailed Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Prompt": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Detailed Results": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Calculate Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Statistics": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Download file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5a0b5feb-8e3f-45eb-8d20-08e77d8d53e9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cb326ef5c6299b6b87478beab73e4e22ef5e85d09614a3a3c8fb816a34efd389"
+  },
+  "nodeGroups": [],
+  "id": "OZzptOaUqVP8d311",
+  "tags": []
+}
